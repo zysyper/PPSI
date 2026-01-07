@@ -2,51 +2,31 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\kategori;
-use App\Models\produk;
+use App\Models\Category;
+use App\Models\Product;
 use Illuminate\Http\Request;
-use Illuminate\Contracts\View\View;
 
 class HomeController extends Controller
 {
-    /**
-     * Display the home page with products
-     */
-    public function index(Request $request): View
+    public function index()
     {
-        $perPage = 8;
-        $sortField = $request->get('sortField', 'created_at');
-        $sortDirection = $request->get('sortDirection', 'desc');
+        // Ambil produk aktif dengan kategori dan varian
+        $products = Product::with(['category', 'variants' => function ($query) {
+            $query->active()->ordered();
+        }])
+            ->active()
+            ->ordered()
+            ->take(12) // Ambil 12 produk untuk carousel
+            ->get();
 
-        // Validate sort direction
-        $sortDirection = in_array($sortDirection, ['asc', 'desc']) ? $sortDirection : 'desc';
+        // Ambil kategori aktif
+        $categories = Category::active()
+            ->ordered()
+            ->withCount(['products' => function ($query) {
+                $query->active();
+            }])
+            ->get();
 
-        // Get active categories
-        $kategoris = Kategori::where('is_active', 1)->get();
-
-        // Get products with search and sorting
-        $produks = Produk::where('is_active', true)
-            ->orderBy($sortField, $sortDirection)
-            ->paginate($perPage);
-
-        // Append query parameters to pagination links
-        $produks->appends($request->query());
-
-        return view('pages.home', [
-            'kategoris' => $kategoris,
-            'produks' => $produks,
-        ]);
-    }
-
-    /**
-     * Display the categories page
-     */
-    public function kategori(): View
-    {
-        $kategoris = Kategori::where('is_active', 1)->get();
-
-        return view('pages.kategori', [
-            'kategoris' => $kategoris,
-        ]);
+        return view('pages.welcome', compact('products', 'categories'));
     }
 }
